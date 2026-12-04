@@ -180,8 +180,8 @@ func App(settings *config.Settings, logger *zerolog.Logger, commitHash string) *
 	// accounts
 	oracleApp.Get("/account", accountsCtrl.GetAccount)
 	oracleApp.Post("/account", accountsCtrl.CreateAccount)
-	oracleApp.Post("/auth/otp", accountsCtrl.InitOtpLogin)
-	oracleApp.Put("/auth/otp", accountsCtrl.CompleteOtpLogin)
+	// Email-code sign-in calls the accounts service from the browser (web/src/services/code-login-service.ts):
+	// accounts rate-limits and locks those routes per client IP, which a proxy would collapse into one.
 	// account management
 	oracleApp.Get("/accounts/admin", genericProxyCtrl.Proxy)
 	oracleApp.Get("/accounts/admin/:wallet", genericProxyCtrl.Proxy)
