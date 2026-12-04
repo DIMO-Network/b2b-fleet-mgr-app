@@ -1,10 +1,12 @@
 import { LitElement, html, nothing } from 'lit';
-import {msg} from '@lit/localize';
+import {msg, str} from '@lit/localize';
 import {customElement, property, state} from "lit/decorators.js";
-import {ApiService} from "@services/api-service.ts";
-import { generateP256KeyPair } from "@turnkey/crypto";
 import {SigningService} from "@services/signing-service.ts";
+import {SettingsService} from "@services/settings-service.ts";
+import {CodeLoginError, CodeLoginService, toCodeLoginError} from "@services/code-login-service.ts";
 
+// Email-code sign-in on the accounts service's v2 routes (see code-login-service.ts). The
+// browser calls accounts directly: its limits are per client IP.
 @customElement('otp-modal-element')
 export class OtpModalElement extends LitElement {
 
@@ -14,18 +16,30 @@ export class OtpModalElement extends LitElement {
     @property({ attribute: true, type: String })
     public email: string = '';
 
-    private otpId: string;
+    // The code accounts last sent for this modal, and Turnkey's target to seal it to.
+    private codeId: string;
+    private encryptionTarget: string;
 
-    private apiService: ApiService;
     private signService: SigningService;
+    private settings: SettingsService;
 
     @state() private otpValues: string[] = Array(6).fill('');
 
+    @state() private errorText: string = '';
+
+    // A request is in flight: the buttons wait for it.
+    @state() private busy: boolean = false;
+
+    // After a 429, both buttons stay off until Retry-After has passed (ms since the epoch).
+    @state() private retryAt: number = 0;
+    private retryTimer?: ReturnType<typeof setTimeout>;
+
     constructor() {
         super();
-        this.apiService = ApiService.getInstance();
         this.signService = SigningService.getInstance();
-        this.otpId = '';
+        this.settings = SettingsService.getInstance();
+        this.codeId = '';
+        this.encryptionTarget = '';
     }
 
     createRenderRoot() {
@@ -36,18 +50,37 @@ export class OtpModalElement extends LitElement {
         super.connectedCallback();
     }
 
-    public async requestOtp()  {
-        const response = await this.apiService.callApi<{otpId: string;}>("POST", "/auth/otp", {
-            email: this.email,
-        }, true);
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        clearTimeout(this.retryTimer);
+    }
 
-        if (!response.success) {
-            throw new Error("Can not connect to otp");
+    private get waiting(): boolean {
+        return this.retryAt > Date.now();
+    }
+
+    private codeLogin(): CodeLoginService {
+        const accountsApiUrl = this.settings.privateSettings?.accountsApiUrl;
+        if (!accountsApiUrl) {
+            throw new CodeLoginError("unavailable", "the accounts API URL is not configured");
         }
+        return new CodeLoginService(accountsApiUrl);
+    }
 
-        const { otpId: newOtpId } = response.data!;
+    public async requestOtp()  {
+        if (this.busy || this.waiting) return;
+        this.busy = true;
+        this.errorText = '';
 
-        this.otpId = newOtpId;
+        try {
+            const {codeId, encryptionTarget} = await this.codeLogin().sendCode(this.email);
+            this.codeId = codeId;
+            this.encryptionTarget = encryptionTarget;
+        } catch (error) {
+            this.showError(toCodeLoginError(error));
+        } finally {
+            this.busy = false;
+        }
     }
 
     private handleInput(e: InputEvent, index: number) {
@@ -96,30 +129,82 @@ export class OtpModalElement extends LitElement {
     }
 
     private async confirmOtp() {
-        const otp = this.otpValues.join('');
+        if (this.busy || this.waiting) return;
+        if (!this.codeId) {
+            this.errorText = msg('No code has been sent yet. Select Resend to get one.');
+            return;
+        }
 
-        const key = generateP256KeyPair();
-        const targetPublicKey = key.publicKeyUncompressed;
-
-        const credentialBundle = await this.validateOtp({
-            key: targetPublicKey,
-            otpCode: otp
-        });
-
-        this.signService.saveSession({
-            privateKey: key.privateKey,
-            credentialBundle,
-        });
+        this.busy = true;
+        this.errorText = '';
+        try {
+            const login = await this.codeLogin().logIn({
+                email: this.email,
+                codeId: this.codeId,
+                encryptionTarget: this.encryptionTarget,
+                code: this.otpValues.join(''),
+            });
+            this.signService.saveCodeLoginSession(login);
+        } catch (error) {
+            this.showError(toCodeLoginError(error));
+            return;
+        } finally {
+            this.busy = false;
+        }
 
         this.dispatchEvent(new CustomEvent('otp-completed', {  }));
         this.otpValues = Array(6).fill('');
         if (this.open) this.open = false;
     }
 
+    private showError(error: CodeLoginError) {
+        // eslint-disable-next-line no-console
+        console.warn(`Code sign-in failed (${error.kind}):`, error.message);
+
+        switch (error.kind) {
+            case "invalid_code":
+                this.errorText = msg('That code is wrong or has expired. Enter it again, or select Resend for a new code.');
+                this.otpValues = Array(6).fill('');
+                this.updateComplete.then(() => this.querySelector<HTMLInputElement>('.otp-inputs input')?.focus());
+                break;
+            case "no_account":
+                this.errorText = msg('There is no DIMO account for this email.');
+                break;
+            case "rate_limited":
+                this.errorText = this.rateLimitedText(error.retryAfterSeconds);
+                break;
+            default:
+                this.errorText = msg('Sign-in is not available right now. Please try again.');
+        }
+    }
+
+    private rateLimitedText(retryAfterSeconds?: number): string {
+        if (!retryAfterSeconds || retryAfterSeconds <= 0) {
+            return msg('Too many attempts. Wait a few minutes, then try again.');
+        }
+
+        clearTimeout(this.retryTimer);
+        this.retryAt = Date.now() + retryAfterSeconds * 1000;
+        this.retryTimer = setTimeout(() => {
+            this.retryAt = 0;
+        }, retryAfterSeconds * 1000);
+
+        if (retryAfterSeconds < 60) {
+            return msg(str`Too many attempts. Try again in ${retryAfterSeconds} seconds.`);
+        }
+        if (retryAfterSeconds < 90 * 60) {
+            const minutes = Math.ceil(retryAfterSeconds / 60);
+            return msg(str`Too many attempts. Try again in ${minutes} minutes.`);
+        }
+        const hours = Math.ceil(retryAfterSeconds / 3600);
+        return msg(str`Too many attempts. Try again in ${hours} hours.`);
+    }
+
     render() {
         if (!this.open){
             return nothing;
         }
+        const disabled = this.busy || this.waiting;
         return html`
             <div class="modal-overlay">
                 <div class="modal-content">
@@ -145,10 +230,13 @@ export class OtpModalElement extends LitElement {
                               `
                             )}
                         </div>                        
+                        ${this.errorText ? html`
+                            <div class="alert alert-error" role="alert">${this.errorText}</div>
+                        ` : nothing}
                     </div>
                     <div class="modal-footer">
-                        <button @click=${this.requestOtp}>${msg('Resend')}</button>
-                        <button @click=${this.confirmOtp}>${msg('Confirm')}</button>
+                        <button @click=${this.requestOtp} ?disabled=${disabled}>${msg('Resend')}</button>
+                        <button @click=${this.confirmOtp} ?disabled=${disabled}>${msg('Confirm')}</button>
                     </div>
                 </div>
             </div>
@@ -156,38 +244,16 @@ export class OtpModalElement extends LitElement {
     }
 
     private closeModal() {
+        clearTimeout(this.retryTimer);
         this.open = false;
-        this.otpId = '';
+        this.codeId = '';
+        this.encryptionTarget = '';
         this.email = '';
         this.otpValues = Array(6).fill('');
+        this.errorText = '';
 
         // Dispatch event to parent
         this.dispatchEvent(new CustomEvent('otp-closed', { }));
-    }
-
-
-
-    private async validateOtp({
-        key,
-        otpCode,
-                              }:{
-        key: string;
-        otpCode: string;
-    }) : Promise<string> {
-        const response = await this.apiService.callApi<{credentialBundle: string;}>("PUT", "/auth/otp", {
-            email: this.email,
-            otpId: this.otpId,
-            otpCode: otpCode,
-            key: key,
-        }, true);
-
-        if (!response.success) {
-            throw new Error("Can not connect to otp");
-        }
-
-        const { credentialBundle } = response.data!;
-
-        return credentialBundle;
     }
 
 }

@@ -8,12 +8,13 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint src --fix",
+    "test": "vitest run",
     "gen:io-names": "node scripts/gen-ruptela-io-names.mjs",
     "localize:extract": "lit-localize extract",
     "localize:build": "lit-localize build"
   },
   "dependencies": {
-    "@dimo-network/transactions": "^0.3.1",
+    "@dimo-network/transactions": "file:vendored/dimo-network-transactions-0.8.1.tgz",
     "@lit-labs/router": "^0.1.4",
     "@lit/context": "^1.1.5",
     "@lit/localize": "^0.12.2",
@@ -49,6 +50,7 @@
     "vite-plugin-eslint": "^1.8.1",
     "vite-plugin-mkcert": "^1.17.8",
     "vite-plugin-static-copy": "^2.3.2",
-    "vite-tsconfig-paths": "^5.1.4"
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^3.2.7"
   }
 }
