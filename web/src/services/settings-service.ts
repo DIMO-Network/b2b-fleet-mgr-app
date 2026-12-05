@@ -113,7 +113,8 @@ export class SettingsService {
             query.set("walletAddress", params.walletAddress);
         }
 
-        const url = `${apiUrl}/api/account?${query.toString()}`;
+        // accounts v2's server lookup: without a token it answers v1's basic body.
+        const url = `${apiUrl}/api/v2/server/accounts?${query.toString()}`;
 
         const response = await this.apiService.callApi<AccountInfo>(
             "GET",

@@ -239,7 +239,8 @@ export class IdentityService {
         ? `walletAddress=${encodeURIComponent(identifier)}`
         : `email=${encodeURIComponent(identifier)}`;
 
-      const endpoint = `${accountsApiUrl}/api/account?${query}`;
+      // accounts v2's server lookup: without a token it answers v1's basic body.
+      const endpoint = `${accountsApiUrl}/api/v2/server/accounts?${query}`;
       console.log('[IdentityService] Calling accounts API:', endpoint);
 
       const response = await this.apiService.callApi<AccountInfo>(

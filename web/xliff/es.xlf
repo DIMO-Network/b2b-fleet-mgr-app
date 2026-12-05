@@ -3783,6 +3783,42 @@
   <source>Force Delete Failed</source>
   <target>Error al Forzar la Eliminación</target>
 </trans-unit>
+<trans-unit id="s519521b64eee6d6b">
+  <source>No code has been sent yet. Select Resend to get one.</source>
+  <target>Todavía no se ha enviado ningún código. Seleccione Reenviar para recibir uno.</target>
+</trans-unit>
+<trans-unit id="s61c77261ba811532">
+  <source>That code is wrong or has expired. Enter it again, or select Resend for a new code.</source>
+  <target>Ese código es incorrecto o ha caducado. Ingréselo de nuevo o seleccione Reenviar para recibir un código nuevo.</target>
+</trans-unit>
+<trans-unit id="sa513c39da591fd97">
+  <source>There is no DIMO account for this email.</source>
+  <target>No hay ninguna cuenta DIMO para este correo electrónico.</target>
+</trans-unit>
+<trans-unit id="sde756e4f27a64b71">
+  <source>Sign-in is not available right now. Please try again.</source>
+  <target>El inicio de sesión no está disponible en este momento. Por favor, inténtelo de nuevo.</target>
+</trans-unit>
+<trans-unit id="s1248a54250f925c7">
+  <source>Too many attempts. Wait a few minutes, then try again.</source>
+  <target>Demasiados intentos. Espere unos minutos y vuelva a intentarlo.</target>
+</trans-unit>
+<trans-unit id="s18c82998163434eb">
+  <source>Too many attempts. Try again in <x id="0" equiv-text="${retryAfterSeconds}"/> seconds.</source>
+  <target>Demasiados intentos. Vuelva a intentarlo en <x id="0" equiv-text="${retryAfterSeconds}"/> segundos.</target>
+</trans-unit>
+<trans-unit id="se3fbc02b2423c723">
+  <source>Too many attempts. Try again in <x id="0" equiv-text="${minutes}"/> minutes.</source>
+  <target>Demasiados intentos. Vuelva a intentarlo en <x id="0" equiv-text="${minutes}"/> minutos.</target>
+</trans-unit>
+<trans-unit id="s9764db463604e035">
+  <source>Too many attempts. Try again in <x id="0" equiv-text="${hours}"/> hours.</source>
+  <target>Demasiados intentos. Vuelva a intentarlo en <x id="0" equiv-text="${hours}"/> horas.</target>
+</trans-unit>
+<trans-unit id="s4b60a064a10d7694">
+  <source>This email can’t sign in with a code. Please contact DIMO support.</source>
+  <target>Este correo electrónico no puede iniciar sesión con un código. Por favor, comuníquese con el soporte de DIMO.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

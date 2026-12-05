@@ -35,3 +35,6 @@ jobs:
       # the kind of regression that otherwise only shows up in the docker buildpushdev step.
       - name: Build
         run: npm run build
+
+      - name: Test
+        run: npm test
