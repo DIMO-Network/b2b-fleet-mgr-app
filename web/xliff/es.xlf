@@ -3815,6 +3815,10 @@
   <source>Too many attempts. Try again in <x id="0" equiv-text="${hours}"/> hours.</source>
   <target>Demasiados intentos. Vuelva a intentarlo en <x id="0" equiv-text="${hours}"/> horas.</target>
 </trans-unit>
+<trans-unit id="s4b60a064a10d7694">
+  <source>This email can’t sign in with a code. Please contact DIMO support.</source>
+  <target>Este correo electrónico no puede iniciar sesión con un código. Por favor, comuníquese con el soporte de DIMO.</target>
+</trans-unit>
 </body>
 </file>
 </xliff>

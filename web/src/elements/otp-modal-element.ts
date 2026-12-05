@@ -173,6 +173,9 @@ export class OtpModalElement extends LitElement {
             case "rate_limited":
                 this.errorText = this.rateLimitedText(error.retryAfterSeconds);
                 break;
+            case "needs_support":
+                this.errorText = msg('This email can’t sign in with a code. Please contact DIMO support.');
+                break;
             default:
                 this.errorText = msg('Sign-in is not available right now. Please try again.');
         }

@@ -274,6 +274,7 @@
 's4ad03a59dc35a809': `No se pudo cargar la información de uso compartido`,
 's4b208d14f1ac4376': `Conexión fallida`,
 's4b4e1072c660fb23': `Cuenta creada con dirección de wallet: `,
+'s4b60a064a10d7694': `Este correo electrónico no puede iniciar sesión con un código. Por favor, comuníquese con el soporte de DIMO.`,
 's4ba5fefbcb97193c': `Error al crear grupo`,
 's4bdf85b3b7899924': `Usuarios Administradores`,
 's4bea2bd4fd7c752a': `¿Está seguro de que desea continuar?`,

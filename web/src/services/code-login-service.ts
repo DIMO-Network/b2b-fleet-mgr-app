@@ -32,9 +32,13 @@ const FALLBACK_SESSION_MS = 30 * 60 * 1000;
  * - `invalid_code`: a wrong, expired or used code (401). Ask for the code again.
  * - `no_account`: the code checked out but no account exists for the email (404).
  * - `rate_limited`: too many requests or wrong codes (429); `retryAfterSeconds` from Retry-After.
- * - `unavailable`: anything else (5xx, network or CORS failure, a bad encryption target).
+ * - `needs_support`: a 409 without Retry-After, which accounts makes final (an ambiguous
+ *   account, or a Turnkey sub-org with no account record): no retry or new code will sign this
+ *   email in, only DIMO support.
+ * - `unavailable`: anything else (5xx, a 409 with Retry-After, network or CORS failure, a bad
+ *   encryption target).
  */
-export type CodeLoginErrorKind = "invalid_code" | "no_account" | "rate_limited" | "unavailable";
+export type CodeLoginErrorKind = "invalid_code" | "no_account" | "rate_limited" | "needs_support" | "unavailable";
 
 export class CodeLoginError extends Error {
     constructor(
@@ -81,6 +85,10 @@ export function toCodeLoginError(error: unknown): CodeLoginError {
         }
         if (error.status === 429) {
             return new CodeLoginError("rate_limited", error.message, error.retryAfterSeconds);
+        }
+        // accounts' 409s: final without Retry-After, temporary with one.
+        if (error.status === 409 && error.retryAfterSeconds === undefined) {
+            return new CodeLoginError("needs_support", error.message);
         }
         return new CodeLoginError("unavailable", error.message);
     }

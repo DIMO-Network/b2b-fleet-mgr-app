@@ -307,6 +307,37 @@ describe("CodeLoginService.logIn", () => {
         expect((await rejection(logIn(service))).kind).toBe("unavailable");
     });
 
+    // accounts' 409 without Retry-After is final: the same request never succeeds, so
+    // "try again" would be wrong. Only support can sign this email in.
+    it("maps login's final 409 (no Retry-After) to needs_support", async () => {
+        const {service} = fakeAccounts({
+            "/api/v2/email-codes/verify": verifyOk,
+            "/api/v2/login/email": () => v2Error(409, "conflict", "this account needs support to sign in"),
+        });
+
+        const error = await rejection(logIn(service));
+        expect(error.kind).toBe("needs_support");
+        expect(error.retryAfterSeconds).toBeUndefined();
+    });
+
+    it("maps login's final 409 for an ambiguous account to needs_support", async () => {
+        const {service} = fakeAccounts({
+            "/api/v2/email-codes/verify": verifyOk,
+            "/api/v2/login/email": () => v2Error(409, "conflict", "ambiguous account; contact support"),
+        });
+
+        expect((await rejection(logIn(service))).kind).toBe("needs_support");
+    });
+
+    it("keeps a 409 with Retry-After (temporary) as unavailable", async () => {
+        const {service} = fakeAccounts({
+            "/api/v2/email-codes/verify": verifyOk,
+            "/api/v2/login/email": () => v2Error(409, "conflict", "in progress", {"Retry-After": "3"}),
+        });
+
+        expect((await rejection(logIn(service))).kind).toBe("unavailable");
+    });
+
     it("refuses a verification token bound to another key, signing nothing", async () => {
         const otherKey = `02${"ab".repeat(32)}`;
         const {calls, service} = fakeAccounts({
