@@ -10,7 +10,10 @@ proxying to whichever oracle is selected (`kaufmann-oracle`, `motorq-oracle`,
 configured list.
 
 The non-proxy handlers exist to build payloads for passkey signing (mint /
-transfer / disconnect / delete) and to talk to accounts-api for OTP login.
+transfer / disconnect / delete). Email-code (OTP) login does not go through
+here: the browser calls accounts-api's v2 routes directly
+(`web/src/services/code-login-service.ts`), because accounts rate-limits and
+locks them per client IP.
 
 **So: tenant and vehicle state lives in the oracle, not here.** If you're
 looking for where something is stored, it's upstream.

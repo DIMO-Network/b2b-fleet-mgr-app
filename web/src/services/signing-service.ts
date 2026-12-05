@@ -6,10 +6,11 @@ import {signerToEcdsaValidator} from "@zerodev/ecdsa-validator";
 import {getEntryPoint, KERNEL_V3_1} from "@zerodev/sdk/constants";
 import {createKernelAccount} from "@zerodev/sdk";
 import {ApiKeyStamper, Turnkey} from "@turnkey/sdk-browser";
-import {decryptCredentialBundle, generateP256KeyPair, getPublicKey} from "@turnkey/crypto";
+import {generateP256KeyPair} from "@turnkey/crypto";
 import {isEmpty} from "lodash";
 import {TurnkeyClient} from "@turnkey/http";
-import {uint8ArrayFromHexString, uint8ArrayToHexString} from "@turnkey/encoding";
+import type {CodeLoginSession} from "@services/code-login-service.ts";
+import {sessionApiKey, type StoredSessionKind} from "@services/session-api-key.ts";
 
 const SIGNING_SERVICE_KEY = "signingServiceKey";
 const SIGNING_SERVICE_SESSION_KEY = "signingServiceSession";
@@ -60,8 +61,10 @@ interface SigningServiceSession {
         subOrganizationId: string;
     },
     session: {
+        // A passkey session's credential bundle, or an email-code session's JWT (kind "session_key").
         token: string;
         expiresAt: number;
+        kind?: StoredSessionKind;
     }
 }
 
@@ -228,42 +231,38 @@ export class SigningService {
         return {success: true, account};
     }
 
-    public saveSession({ credentialBundle, privateKey }:{ credentialBundle: string; privateKey: string; }) {
-        const nowInSeconds = Math.ceil(Date.now() / 1000);
+    // saveCodeLoginSession keeps an email-code session (accounts v2 /api/v2/login/email) where a
+    // passkey session is kept: the session key as the stored key, the session JWT as the token,
+    // and the sub-org and wallet the login answered. It replaces any session kept before.
+    public saveCodeLoginSession(login: CodeLoginSession) {
         const settings = this.settings.privateSettings;
-        const accountInfo = this.settings.accountInfo;
-
-        if (!settings || !accountInfo) {
-            return {
-                success: false,
-                error: "Signing service not configured"
-            };
+        if (!settings) {
+            throw new Error("Signing service not configured");
         }
 
-        const { turnkeyOrgId } = settings;
-        const {subOrganizationId} = accountInfo;
-
-        this.storeKey(privateKey);
-
-        const turnkeySession: SigningServiceSession = {
+        this.logout();
+        this.storeKey(login.sessionKey.privateKey);
+        this.storeWallet(login.walletAddress);
+        this.storeSession({
             organizationId: {
-                organizationId: turnkeyOrgId,
-                subOrganizationId: subOrganizationId,
+                organizationId: settings.turnkeyOrgId,
+                subOrganizationId: login.subOrganizationId,
             },
             session: {
-                token: credentialBundle,
-                expiresAt: (nowInSeconds + SESSION_TIME_S) * 1000,
-            }
-        };
-        console.debug("Turnkey session:", turnkeySession);
-        this.storeSession(turnkeySession);
+                token: login.session,
+                expiresAt: login.expiresAt,
+                kind: "session_key",
+            },
+        });
     }
 
     private async getTurnkeyClient(apiUrl: string, rpId: string, orgId: string, subOrgId: string) {
         const session = this.getSessionIfValid();
         const sessionKey = this.getKey();
 
-        if (session && sessionKey) {
+        // A session opened for another sub-org (another account signed in on this browser) can't
+        // sign for this one, and its stored wallet isn't this account's: start over below.
+        if (session && sessionKey && session.organizationId.subOrganizationId === subOrgId) {
             console.debug("Found valid session, using it");
             return await this.getTurnkeyClientFromSession(apiUrl, session, sessionKey);
         }
@@ -315,18 +314,15 @@ export class SigningService {
 
 
     private async getTurnkeyClientFromSession(apiUrl: string, session: SigningServiceSession, key: string) {
-        const privateKey = decryptCredentialBundle(session.session.token, key);
-        const publicKey = uint8ArrayToHexString(
-            getPublicKey(uint8ArrayFromHexString(privateKey), true),
-        );
+        const {apiPublicKey, apiPrivateKey} = sessionApiKey(session.session, key);
 
         return new TurnkeyClient(
             {
                 baseUrl: apiUrl,
             },
             new ApiKeyStamper({
-                apiPublicKey: publicKey,
-                apiPrivateKey: privateKey,
+                apiPublicKey,
+                apiPrivateKey,
             }),
         );
     }
