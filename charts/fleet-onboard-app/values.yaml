@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/fleet-onboard-app
   pullPolicy: IfNotPresent
-  tag: c8b3bca
+  tag: d7357de
 imagePullSecrets: []
 nameOverride: ''
 fullnameOverride: ''
@@ -89,16 +89,14 @@ serviceMonitor:
   path: /metrics
   port: mon-http
   interval: 30s
-
-# Public entry on the shared Gateway (templates/httproute.yaml); the Ingress stays until the switch.
 route:
   enabled: true
   hostnames:
-  - fleet-onboard.dev.dimo.org
+    - fleet-onboard.dev.dimo.org
   paths:
-  - path: /
-    type: PathPrefix
+    - path: /
+      type: PathPrefix
   cors:
     allowOrigins:
-    - https://fleet-onboard.dev.dimo.org
+      - https://fleet-onboard.dev.dimo.org
     allowCredentials: true
