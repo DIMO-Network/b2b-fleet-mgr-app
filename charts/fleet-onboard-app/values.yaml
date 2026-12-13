@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   repository: dimozone/fleet-onboard-app
   pullPolicy: IfNotPresent
-  tag: d7357de
+  tag: d78e911
 imagePullSecrets: []
 nameOverride: ''
 fullnameOverride: ''
