@@ -54,21 +54,6 @@ ports:
   - name: http
     containerPort: 8080
     protocol: TCP
-ingress:
-  enabled: true
-  className: nginx
-  annotations:
-    nginx.ingress.kubernetes.io/auth-tls-secret: ingress/cf-origin-ca
-    nginx.ingress.kubernetes.io/auth-tls-verify-client: 'on'
-    nginx.ingress.kubernetes.io/enable-cors: 'true'
-    nginx.ingress.kubernetes.io/cors-allow-origin: https://fleet-onboard.dimo.org
-    external-dns.alpha.kubernetes.io/hostname: fleet-onboard.dimo.org
-  hosts:
-    - host: fleet-onboard.dimo.org
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-  tls: []
 resources:
   limits:
     cpu: 200m
@@ -92,7 +77,7 @@ serviceMonitor:
   port: mon-http
   interval: 30s
 
-# Public entry on the shared Gateway (templates/httproute.yaml); the Ingress stays until the switch.
+# Public entry on the shared Gateway (templates/httproute.yaml).
 route:
   enabled: true
   hostnames:
