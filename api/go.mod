@@ -1,6 +1,6 @@
 module github.com/DIMO-Network/b2b-fleet-mgr-app
 
-go 1.24.0
+go 1.27.0
 
 require (
 	github.com/DIMO-Network/shared v0.12.9

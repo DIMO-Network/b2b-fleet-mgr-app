@@ -1,4 +1,4 @@
-FROM golang:1.24 AS build
+FROM golang:1.27 AS build
 ## based on debian 11
 
 WORKDIR /go/src/github.com/dimo-network/b2b-fleet-mgr-app/
