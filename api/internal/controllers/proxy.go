@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/DIMO-Network/b2b-fleet-mgr-app/internal/config"
 	"github.com/gofiber/fiber/v2"
@@ -22,44 +21,39 @@ func NewGenericProxyController(settings *config.Settings, logger *zerolog.Logger
 	return &GenericProxyController{settings: settings, logger: logger}
 }
 
-// Proxy forwards a request to the oracle API, assuming the path matches the oracle path with a prepended /v1
-// it also copies the query string from the original request. Automatically determines http verb
+// oracleRoutePrefix is the route group every oracle proxy route lives under.
+const oracleRoutePrefix = "/oracle/:oracleID"
+
+// Proxy forwards a request to the selected oracle's API. The upstream path is
+// /v1 plus the matched route template with the /oracle/:oracleID prefix
+// removed and each parameter filled in (see routeTarget); the request path is
+// never used directly. The query string and HTTP verb are passed through.
 func (gp *GenericProxyController) Proxy(c *fiber.Ctx) error {
-	u := GetOracleURL(c, gp.settings)
-
-	fullPath := string(c.Request().URI().Path())
-	// Remove leading oracle/{name} segment; examples:
-	stripped := stripOraclePrefix(fullPath)
-
-	// Build target URL: base + /v1 + stripped path (if not root)
-	targetURL := u.JoinPath("/v1")
-	seg := strings.TrimPrefix(stripped, "/")
-	if seg != "" {
-		targetURL = targetURL.JoinPath(seg)
+	targetURL, ok, err := routeTargetOrError(c, GetOracleURL(c, gp.settings), oracleRoutePrefix)
+	if !ok {
+		return err
 	}
 	targetURL.RawQuery = string(c.Request().URI().QueryString())
-	body := c.Body()
-	if len(body) > 0 {
-		return ProxyRequest(c, targetURL, body, gp.logger)
-	}
-
-	return ProxyRequest(c, targetURL, nil, gp.logger)
+	return ProxyRequest(c, targetURL, c.Body(), gp.logger)
 }
 
 // TrackingProxy forwards tracking requests directly to the Kaufmann oracle API.
 // These are public endpoints (no JWT), the backend validates via share link UUID.
+// The upstream path is /v1 plus the matched route template (/tracking/:shareID...),
+// and no caller credentials are forwarded.
 func (gp *GenericProxyController) TrackingProxy(c *fiber.Ctx) error {
-	u := gp.settings.KaufmannOracleAPIURL
-
-	fullPath := string(c.Request().URI().Path())
-	targetURL := u.JoinPath("/v1" + fullPath)
+	targetURL, ok, err := routeTargetOrError(c, &gp.settings.KaufmannOracleAPIURL, "")
+	if !ok {
+		return err
+	}
 	targetURL.RawQuery = string(c.Request().URI().QueryString())
 
-	body := c.Body()
-	if len(body) > 0 {
-		return ProxyRequest(c, targetURL, body, gp.logger)
-	}
-	return ProxyRequest(c, targetURL, nil, gp.logger)
+	// Public endpoints: never relay the caller's credentials or tenant upstream.
+	c.Request().Header.Del(fiber.HeaderAuthorization)
+	c.Request().Header.Del(fiber.HeaderCookie)
+	c.Request().Header.Del("Tenant-Id")
+
+	return ProxyRequest(c, targetURL, c.Body(), gp.logger)
 }
 
 // ProxyRequest forwards a request to the target URL and returns the response. uses the method from the original request

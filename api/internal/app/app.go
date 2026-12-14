@@ -36,6 +36,10 @@ func App(settings *config.Settings, logger *zerolog.Logger, commitHash string) *
 		StackTraceHandler: nil,
 	}))
 
+	// Reject dot segments, encoded slashes/backslashes and double encoding in
+	// the raw path before any route or static handler sees the request.
+	app.Use(controllers.RejectUnsafePaths)
+
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     "https://localdev.dimo.org:3008", // localhost development
 		AllowMethods:     "GET,POST,PUT,DELETE,OPTIONS,PATCH",
