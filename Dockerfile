@@ -1,8 +1,6 @@
 FROM golang:1.24 AS build
 ## based on debian 11
 
-RUN useradd -u 10001 dimo
-
 WORKDIR /go/src/github.com/dimo-network/b2b-fleet-mgr-app/
 COPY /api /go/src/github.com/dimo-network/b2b-fleet-mgr-app/
 COPY /web /go/src/github.com/dimo-network/b2b-fleet-mgr-app/
@@ -20,20 +18,18 @@ RUN go mod vendor
 RUN make install
 RUN npm install && npm run build
 
-FROM busybox AS package
+FROM gcr.io/distroless/static-debian13:nonroot AS package
 
 LABEL maintainer="DIMO <hello@dimo.zone>"
 
 WORKDIR /
 
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-COPY --from=build /etc/passwd /etc/passwd
 COPY --from=build /go/src/github.com/dimo-network/b2b-fleet-mgr-app/target/bin/fleet-onboard-app .
 COPY --from=build /go/src/github.com/dimo-network/b2b-fleet-mgr-app/dist /dist
 
-USER dimo
+USER nonroot:nonroot
 
 EXPOSE 8080
 EXPOSE 8888
 
-CMD /fleet-onboard-app
+CMD ["/fleet-onboard-app"]
