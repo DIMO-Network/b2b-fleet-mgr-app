@@ -1,7 +1,7 @@
 package controllers
 
 import (
-	"fmt"
+	"net/url"
 
 	"github.com/DIMO-Network/b2b-fleet-mgr-app/internal/config"
 	"github.com/DIMO-Network/b2b-fleet-mgr-app/internal/service"
@@ -41,10 +41,10 @@ func (v *VehiclesController) GetPendingVehicles(c *fiber.Ctx) error {
 }
 
 func (v *VehiclesController) GetVehicleFromOracle(c *fiber.Ctx) error {
-	vin := c.Params("vin", "")
-	u := GetOracleURL(c, v.settings)
-	targetURL := u.JoinPath(fmt.Sprintf("/v1/vehicle/%s", vin))
-
+	targetURL, ok, err := routeTargetOrError(c, GetOracleURL(c, v.settings), oracleRoutePrefix)
+	if !ok {
+		return err
+	}
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -68,7 +68,7 @@ func (v *VehiclesController) GetVehiclesVerificationStatus(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/verify")
-	targetURL.RawQuery = fmt.Sprintf("vins=%s", vins)
+	targetURL.RawQuery = url.Values{"vins": {vins}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -85,7 +85,7 @@ func (v *VehiclesController) GetVehiclesMintData(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/mint")
-	targetURL.RawQuery = fmt.Sprintf("vins=%s&owner_address=%s", vins, ownerAddress)
+	targetURL.RawQuery = url.Values{"vins": {vins}, "owner_address": {ownerAddress}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -94,7 +94,7 @@ func (v *VehiclesController) GetVehiclesMintStatus(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/mint/status")
-	targetURL.RawQuery = fmt.Sprintf("vins=%s", vins)
+	targetURL.RawQuery = url.Values{"vins": {vins}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -110,7 +110,7 @@ func (v *VehiclesController) GetDisconnectData(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/disconnect")
-	targetURL.RawQuery = fmt.Sprintf("vins=%s", vins)
+	targetURL.RawQuery = url.Values{"vins": {vins}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -126,7 +126,7 @@ func (v *VehiclesController) GetDisconnectStatus(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/disconnect/status")
-	targetURL.RawQuery = fmt.Sprintf("vins=%s", vins)
+	targetURL.RawQuery = url.Values{"vins": {vins}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -135,7 +135,7 @@ func (v *VehiclesController) GetDeleteData(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/delete")
-	targetURL.RawQuery = fmt.Sprintf("vins=%s", vins)
+	targetURL.RawQuery = url.Values{"vins": {vins}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -151,28 +151,31 @@ func (v *VehiclesController) GetDeleteStatus(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/delete/status")
-	targetURL.RawQuery = fmt.Sprintf("vins=%s", vins)
+	targetURL.RawQuery = url.Values{"vins": {vins}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
 func (v *VehiclesController) GetPendingVehicleTelemetry(c *fiber.Ctx) error {
-	imei := c.Params("imei", "")
-	u := GetOracleURL(c, v.settings)
-	targetURL := u.JoinPath(fmt.Sprintf("/v1/pending-vehicle-telemetry/%s", imei))
+	targetURL, ok, err := routeTargetOrError(c, GetOracleURL(c, v.settings), oracleRoutePrefix)
+	if !ok {
+		return err
+	}
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
 func (v *VehiclesController) ClearPendingVehicleTelemetry(c *fiber.Ctx) error {
-	imei := c.Params("imei", "")
-	u := GetOracleURL(c, v.settings)
-	targetURL := u.JoinPath(fmt.Sprintf("/v1/pending-vehicle-telemetry/%s", imei))
+	targetURL, ok, err := routeTargetOrError(c, GetOracleURL(c, v.settings), oracleRoutePrefix)
+	if !ok {
+		return err
+	}
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
 func (v *VehiclesController) ResetOnboarding(c *fiber.Ctx) error {
-	imei := c.Params("imei", "")
-	u := GetOracleURL(c, v.settings)
-	targetURL := u.JoinPath(fmt.Sprintf("/v1/vehicle/reset-onboarding/%s", imei))
+	targetURL, ok, err := routeTargetOrError(c, GetOracleURL(c, v.settings), oracleRoutePrefix)
+	if !ok {
+		return err
+	}
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -182,7 +185,7 @@ func (v *VehiclesController) GetTransferData(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/transfer")
-	targetURL.RawQuery = fmt.Sprintf("imei=%s&targetWalletAddress=%s", imei, targetWallet)
+	targetURL.RawQuery = url.Values{"imei": {imei}, "targetWalletAddress": {targetWallet}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -198,7 +201,7 @@ func (v *VehiclesController) GetTransferStatus(c *fiber.Ctx) error {
 	u := GetOracleURL(c, v.settings)
 
 	targetURL := u.JoinPath("/v1/vehicle/transfer/status")
-	targetURL.RawQuery = fmt.Sprintf("jobId=%s", jobID)
+	targetURL.RawQuery = url.Values{"jobId": {jobID}}.Encode()
 	return ProxyRequest(c, targetURL, nil, v.logger)
 }
 
@@ -233,9 +236,9 @@ func (v *VehiclesController) SubmitSharedAccountDelete(c *fiber.Ctx) error {
 }
 
 func (v *VehiclesController) SubmitCommand(c *fiber.Ctx) error {
-	imei := c.Params("imei", "")
-
-	u := GetOracleURL(c, v.settings)
-	targetURL := u.JoinPath(fmt.Sprintf("/v1/pending-vehicle/command/%s", imei))
+	targetURL, ok, err := routeTargetOrError(c, GetOracleURL(c, v.settings), oracleRoutePrefix)
+	if !ok {
+		return err
+	}
 	return ProxyRequest(c, targetURL, c.Body(), v.logger)
 }
